@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💖</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        heart: {
+                            light: '#fff0f5',
+                            medium: '#ffcceb',
+                            dark: '#ff99cc',
+                            pink: '#ff80b0',
+                            red: '#ff6666'
+                        }
+                    },
+                    fontFamily: {
+                        kai: ['KaiTi', 'STKaiti', 'SimKai', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .popup-shadow {
+                box-shadow: 0 3px 15px rgba(0, 0, 0, 0.1);
+            }
+            .heart-popup {
+                transition: all 0.3s ease-out;
+                transform-origin: center;
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            .heart-popup.show {
+                opacity: 1;
+                transform: scale(1);
+            }
+            .bg-pattern {
+                background-image: radial-gradient(rgba(255, 153, 204, 0.1) 1px, transparent 1px);
+                background-size: 20px 20px;
+            }
+            .floating-heart {
+                position: absolute;
+                pointer-events: none;
+                opacity: 0;
+                transition: all 0.5s ease;
+                animation: float 3s infinite ease-in-out;
+            }
+            @keyframes float {
+                0%, 100% { transform: translateY(0) scale(1); }
+                50% { transform: translateY(-10px) scale(1.1); }
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-heart-light to-white bg-pattern overflow-hidden">
+    <!-- 主容器 -->
+    <div id="app" class="relative w-screen h-screen">
+        <!-- 动态背景爱心容器 -->
+        <div id="background-hearts" class="absolute top-0 left-0 w-full h-full"></div>
+        
+        <!-- 祝福弹窗会动态添加到这里 -->
+    </div>
+
+    <script>
+        // 配置参数
+        const config = {
+            desiredPoints: 135,       // 心形点数
+            popupWidth: 180,          // 弹窗宽度
+            popupHeight: 60,          // 弹窗高度
+            popupDuration: 30000,     // 弹窗持续时间(毫秒)
+            popupInterval: 80,        // 弹窗间隔时间(毫秒)
+            bgHeartsCount: 30,        // 背景爱心总数
+            bgHeartMinSize: 12,       // 背景爱心最小尺寸
+            bgHeartMaxSize: 40,       // 背景爱心最大尺寸
+            bgHeartMinDuration: 3000, // 背景爱心最小存在时间
+            bgHeartMaxDuration: 8000  // 背景爱心最大存在时间
+        };
+
+        // 祝福语句列表
+        const tips = [
+            "万事顺遂", "平安喜乐", "前程似锦", "岁岁长安康", "皆如意",
+            "岁岁无忧", "好运常在", "如愿以偿", "喜乐常伴", "顺心遂意",
+            "温暖长存", "星辰予你", "人间值得", "爱意常伴", "浪漫常在",
+            "温暖向阳", "日日开心", "平安胜意"
+        ];
+
+        // 背景爱心颜色
+        const heartColors = [
+            'text-heart-pink', 'text-heart-red', 'text-heart-dark', 
+            'text-pink-300', 'text-pink-400', 'text-pink-500'
+        ];
+
+        // 获取屏幕尺寸
+        const screenWidth = window.innerWidth;
+        const screenHeight = window.innerHeight;
+
+        // 生成心形点坐标
+        function generateHeartPoints(numPoints, screenW, screenH, windowW, windowH) {
+            const points = [];
+            const centerX = screenW / 2;
+            const centerY = screenH / 2;
+            const scale = Math.min(screenW / 45, screenH / 45);
+            
+            for (let i = 0; i < numPoints; i++) {
+                const t = (i / numPoints) * 2 * Math.PI;
+                let x = 16 * Math.pow(Math.sin(t), 3);
+                let y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                y = -y;
+                
+                x = centerX + x * scale;
+                y = centerY + y * scale;
+                
+                x = Math.max(windowW / 2, Math.min(x, screenW - windowW / 2));
+                y = Math.max(windowH / 2, Math.min(y, screenH - windowH / 2));
+                
+                points.push({ x: Math.floor(x), y: Math.floor(y) });
+            }
+            
+            return points;
+        }
+
+        // 生成随机暖色系背景色
+        function getRandomWarmColor() {
+            const r = 255;
+            const g = Math.floor(Math.random() * 120) + 100;
+            const b = Math.floor(Math.random() * 75) + 180;
+            
+            const toHex = (num) => num.toString(16).padStart(2, '0');
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
+        // 创建并显示祝福弹窗
+        function showPopup(x, y, width, height) {
+            const app = document.getElementById('app');
+            
+            const popup = document.createElement('div');
+            popup.className = 'heart-popup absolute rounded-lg popup-shadow cursor-pointer flex items-center justify-center';
+            popup.style.width = `${width}px`;
+            popup.style.height = `${height}px`;
+            popup.style.left = `${x - width/2}px`;
+            popup.style.top = `${y - height/2}px`;
+            
+            const bgColor = getRandomWarmColor();
+            popup.style.backgroundColor = bgColor;
+            
+            const tip = tips[Math.floor(Math.random() * tips.length)];
+            const textElement = document.createElement('div');
+            textElement.className = 'font-kai text-base md:text-lg font-medium text-white';
+            textElement.textContent = tip;
+            popup.appendChild(textElement);
+            
+            app.appendChild(popup);
+            
+            setTimeout(() => {
+                popup.classList.add('show');
+            }, 10);
+            
+            const autoCloseTimer = setTimeout(() => {
+                closePopup(popup);
+            }, config.popupDuration);
+            
+            popup.addEventListener('click', () => {
+                clearTimeout(autoCloseTimer);
+                closePopup(popup);
+            });
+        }
+
+        // 关闭弹窗
+        function closePopup(popup) {
+            popup.classList.remove('show');
+            popup.classList.add('opacity-0', 'scale-90');
+            
+            setTimeout(() => {
+                if (popup.parentNode) {
+                    popup.parentNode.removeChild(popup);
+                }
+            }, 300);
+        }
+
+        // 创建背景爱心
+        function createBackgroundHeart() {
+            const container = document.getElementById('background-hearts');
+            const heart = document.createElement('i');
+            
+            // 随机属性
+            const size = Math.floor(Math.random() * (config.bgHeartMaxSize - config.bgHeartMinSize)) + config.bgHeartMinSize;
+            const color = heartColors[Math.floor(Math.random() * heartColors.length)];
+            const left = Math.floor(Math.random() * 100); // 百分比
+            const top = Math.floor(Math.random() * 100);  // 百分比
+            const opacity = 0.2 + Math.random() * 0.5;    // 0.2-0.7
+            const duration = Math.floor(Math.random() * (config.bgHeartMaxDuration - config.bgHeartMinDuration)) + config.bgHeartMinDuration;
+            const delay = Math.random() * 2;              // 0-2秒的动画延迟，让跳动更自然
+            
+            // 设置样式
+            heart.className = `fa fa-heart floating-heart ${color}`;
+            heart.style.fontSize = `${size}px`;
+            heart.style.left = `${left}%`;
+            heart.style.top = `${top}%`;
+            heart.style.opacity = '0';
+            heart.style.animationDelay = `${delay}s`;
+            
+            container.appendChild(heart);
+            
+            // 淡入效果
+            setTimeout(() => {
+                heart.style.opacity = opacity;
+            }, 100);
+            
+            // 随机时间后消失
+            setTimeout(() => {
+                heart.style.opacity = '0';
+                setTimeout(() => {
+                    if (heart.parentNode) {
+                        heart.parentNode.removeChild(heart);
+                    }
+                }, 500);
+            }, duration);
+        }
+
+        // 管理背景爱心
+        function manageBackgroundHearts() {
+            // 定期检查并补充爱心
+            setInterval(() => {
+                const currentHearts = document.querySelectorAll('#background-hearts .floating-heart').length;
+                if (currentHearts < config.bgHeartsCount) {
+                    // 每次补充1-3个爱心，使出现更自然
+                    const toAdd = Math.min(3, config.bgHeartsCount - currentHearts);
+                    for (let i = 0; i < toAdd; i++) {
+                        setTimeout(createBackgroundHeart, Math.random() * 1000);
+                    }
+                }
+            }, 1000);
+        }
+
+        // 初始化
+        function init() {
+            // 初始化背景爱心
+            manageBackgroundHearts();
+            
+            // 初始化祝福弹窗
+            const points = generateHeartPoints(
+                config.desiredPoints,
+                screenWidth,
+                screenHeight,
+                config.popupWidth,
+                config.popupHeight
+            );
+            
+            points.forEach((point, index) => {
+                setTimeout(() => {
+                    showPopup(point.x, point.y, config.popupWidth, config.popupHeight);
+                }, index * config.popupInterval);
+            });
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('load', init);
+
+        // 处理窗口大小变化
+        window.addEventListener('resize', () => {
+            const app = document.getElementById('app');
+            const popups = app.querySelectorAll('.heart-popup');
+            popups.forEach(popup => popup.remove());
+            
+            init();
+        });
+    </script>
+</body>
+</html>
